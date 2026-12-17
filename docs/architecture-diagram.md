@@ -67,7 +67,7 @@ flowchart TB
 2. **Database:** EC2 → RDS endpoint on TCP port 3306. A TCP connectivity test succeeded.
 3. **Database operations:** MySQL login succeeded; database `manara` and table `project_test` were created; INSERT and SELECT were verified.
 4. **Administration:** EC2 is registered as an SSM managed node and Session Manager access is working through the interface VPC endpoints.
-5. **S3 private routing:** An S3 Gateway Endpoint exists. Its route-table associations should be checked separately before claiming all private subnets use it.
+5. **S3 private routing:** An S3 Gateway Endpoint exists. Its route-table associations were reviewed and confirmed correct.
 
 ## 2. Verified deployed resources
 
