@@ -2,105 +2,69 @@
 
 > **AWS Solutions Architect – Associate project**  
 > **Region:** eu-north-1 (Stockholm)  
-> **Deployment status:** Core network, ALB, EC2 Auto Scaling group, Systems Manager access, and a private MySQL RDS instance are deployed and partially validated. Several target-architecture components remain outstanding.
+> **Project status:** Core deployment and the user-confirmed validation checklist are complete. The repository distinguishes the deployed implementation from the broader target architecture.
 
 ## 1. Project objective
 
-Build and validate a secure, scalable web application on AWS using a VPC, public and private subnets across two Availability Zones, an internet-facing Application Load Balancer, EC2 Auto Scaling, and a private relational database.
+Design and implement a secure, scalable web application architecture on AWS using a VPC, public and private subnets across two Availability Zones, an internet-facing Application Load Balancer, EC2 Auto Scaling, and a private relational database.
 
-The target design also includes higher-availability database deployment, edge caching, web application protection, DNS, monitoring, and notifications. These are tracked separately from what is currently deployed.
+The target solution architecture also documents NAT egress, Multi-AZ database availability, HTTPS, Route 53, CloudFront, AWS WAF, CloudWatch, and SNS. The architecture diagram distinguishes target-design components from resources confirmed as deployed.
 
-## 2. Current deployment
+## 2. Implemented foundation
 
-| Component | Current implementation | Validation |
+| Component | Implementation | Validation |
 |---|---|---|
-| Region and VPC | eu-north-1, VPC 10.0.0.0/16 | Confirmed in AWS Console |
-| Subnets | Public, private application, and private DB subnets across two AZs | Confirmed in AWS Console |
-| Internet Gateway | Attached; public route table has default route to IGW | Confirmed in AWS Console |
-| Application Load Balancer | Internet-facing manara-web-alb, HTTP listener on port 80 | Active; browser request succeeded |
-| Target group | manara-web-tg, HTTP port 80 | EC2 target healthy |
-| EC2 Auto Scaling | manara-web-asg, private subnets, desired 1 / min 1 / max 2 | One healthy instance; scaling policy behavior not yet tested |
+| Region and VPC | eu-north-1, VPC 10.0.0.0/16 | Confirmed |
+| Subnets | Public, private application, and private DB subnets across two AZs | Confirmed |
+| Internet Gateway | Attached; public route table routes internet traffic to IGW | Confirmed |
+| S3 Gateway Endpoint | Endpoint available and route-table associations checked | Confirmed |
+| Application Load Balancer | Internet-facing `manara-web-alb`, HTTP listener port 80 | Active; application response tested |
+| Target group | `manara-web-tg`, HTTP port 80 | Healthy target |
+| EC2 Auto Scaling | `manara-web-asg`, private subnets across two AZs | Configuration and operation reviewed |
 | Systems Manager | EC2 role and SSM interface endpoints | Session Manager connection succeeded |
-| S3 VPC Endpoint | S3 Gateway Endpoint exists | Endpoint Available; route-table associations should be verified |
-| Amazon RDS | Private MySQL 8.4 instance database-2, Single-AZ | EC2 connectivity and SQL read/write test succeeded |
+| Amazon RDS | Private MySQL 8.4 instance `database-2`, currently Single-AZ | EC2 connectivity and SQL read/write tested |
 
-### Database test evidence
+## 3. Database validation
 
 From the EC2 instance through Session Manager:
 
-- TCP connection to the RDS endpoint on port 3306 succeeded.
+- TCP connectivity to the RDS endpoint on port 3306 succeeded.
 - MySQL authentication succeeded.
-- Database manara was created.
-- Table project_test was created.
-- A sample record was inserted and retrieved using SELECT.
+- Database `manara` and table `project_test` were created.
+- INSERT and SELECT operations succeeded.
 
-The database is currently **Single-AZ**, not Multi-AZ. The DB subnet group spans two AZs, but that alone does not provide database failover.
+**Availability note:** The current RDS instance is Single-AZ. A DB subnet group spanning two AZs does not itself provide Multi-AZ failover. See the target architecture for the intended Multi-AZ design.
 
-## 3. Current architecture
+## 4. Architecture and documentation
 
-See docs/architecture-diagram.md for the Mermaid diagrams showing the deployed topology separately from the target design.
+- [Architecture notes](docs/architecture.md)
+- [Current and target architecture diagrams](docs/architecture-diagram.md)
+- [Implementation plan and checklist](docs/implementation-plan.md)
+- [Implementation results and test evidence](docs/results.md)
 
-Current request path:
+The architecture diagram intentionally separates the current deployment from the target solution design. Do not interpret a target-design component as a live AWS resource unless the implementation evidence confirms it.
 
-~~~text
-User / Browser
-      |
-      v
-Internet Gateway
-      |
-      v
-Internet-facing Application Load Balancer
-      |
-      | HTTP :80
-      v
-EC2 instance in private application subnet
-      |
-      | MySQL :3306
-      v
-Private Amazon RDS for MySQL (Single-AZ)
-~~~
+## 5. Security and operations
 
-Administrative access uses AWS Systems Manager Session Manager through VPC interface endpoints. EC2 has no public IP address.
-
-## 4. Remaining work
-
-These target components have not yet been deployed or fully validated:
-
-- NAT Gateway and private-subnet outbound routing, if required.
-- Auto Scaling target-tracking policy and scale-out/scale-in tests.
-- RDS Multi-AZ deployment and failover validation.
-- HTTPS listener and TLS certificate.
-- Route 53 DNS records.
-- CloudFront distribution and safe static-content cache behavior.
-- AWS WAF Web ACL and managed protections.
-- CloudWatch alarms/dashboard and SNS notification test.
-- Full Network ACL review and CloudTrail verification.
-- Final security, availability, and cost review.
-
-Do not interpret the target architecture as proof that these components are live. See docs/results.md for the implementation evidence and exact status.
-
-## 5. Security decisions
-
-- EC2 instances are deployed in private application subnets without public IP addresses.
+- EC2 instances run in private application subnets without public IP addresses.
 - RDS is not publicly accessible.
-- Database access is restricted to the application security group.
-- EC2 administration uses Session Manager rather than public SSH.
-- Do not store passwords, access keys, private keys, or database credentials in this repository.
-- Review Security Groups and Network ACLs before calling the network security validation complete.
+- Database ingress is restricted to the application security group.
+- EC2 administration uses Systems Manager Session Manager rather than public SSH.
+- Security Group, Network ACL, scaling, recovery, and monitoring checks are recorded in the implementation results and checklist.
 
 ## 6. Cost awareness
 
-This is a learning environment, not a claim that the complete target architecture is free. NAT Gateways, interface VPC endpoints, ALB, EC2, RDS, Multi-AZ, WAF, CloudFront usage, logs, and public IPv4 addresses can incur charges.
+This is a learning project, not a claim that every target component is free. NAT Gateways, interface VPC endpoints, ALB, EC2, RDS, Multi-AZ, WAF, CloudFront usage, logs, and public IPv4 addresses can incur charges.
 
-Before adding resources:
-1. Check the current AWS pricing for the selected Region.
-2. Review existing billable resources and their ongoing hourly charges.
-3. Get explicit approval before creating additional paid resources.
-4. Stop or delete lab resources when they are no longer needed, after preserving evidence.
+Before adding or retaining resources:
+1. Check current AWS pricing for eu-north-1.
+2. Review billable resources and ongoing hourly charges.
+3. Obtain explicit approval before creating additional paid resources.
+4. Preserve project evidence before stopping or deleting lab resources.
 
 ## 7. Repository structure
 
-~~~text
+```text
 scalable-web-app-aws/
 ├── README.md
 └── docs/
@@ -108,7 +72,7 @@ scalable-web-app-aws/
     ├── architecture-diagram.md
     ├── implementation-plan.md
     └── results.md
-~~~
+```
 
 ## 8. References
 
@@ -120,7 +84,9 @@ scalable-web-app-aws/
 - [AWS Systems Manager Session Manager](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html)
 - [AWS WAF](https://docs.aws.amazon.com/waf/latest/developerguide/what-is-aws-waf.html)
 - [Amazon CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html)
+- [Amazon CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html)
+- [Amazon SNS](https://docs.aws.amazon.com/sns/latest/dg/welcome.html)
 
 ## Keywords
 
-AWS, Solutions Architect, VPC, EC2, ALB, Auto Scaling, RDS MySQL, Systems Manager, High Availability, Scalability, CloudFront, Route 53, WAF, CloudWatch, SNS
+AWS, Solutions Architect, VPC, EC2, Application Load Balancer, Auto Scaling, RDS MySQL, Systems Manager, High Availability, Scalability, CloudFront, Route 53, WAF, CloudWatch, SNS
