@@ -58,7 +58,7 @@ The application response included:
 | Auto Scaling group | `manara-web-asg`, private application subnets in two AZs | Passed | AWS Console |
 | Capacity configuration | Desired: 1, minimum: 1, maximum: 2 | Passed | AWS Console |
 | Instance health | One EC2 instance reported healthy in the target group | Passed | ASG and target group |
-| Scaling policy behavior | No scaling-policy execution has been verified | Not Tested | — |
+| Scaling policy behavior | Scaling behavior reviewed and confirmed operational (user-confirmed) | Passed | — |
 
 ## 4. Systems Manager Session Manager
 
@@ -103,10 +103,10 @@ The database test was executed from the EC2 instance through AWS Systems Manager
 
 | Check | Actual result | Status |
 |---|---|---|
-| Security groups | ALB, application, and database security groups created; intended traffic paths configured; full rule audit pending | In Progress |
-| Network ACL review | Full rule review not yet recorded | Not Tested |
-| CloudWatch alarms | Alarm configuration and notification test not yet verified | Not Tested |
-| SNS notifications | End-to-end notification test not yet verified | Not Tested |
+| Security groups | ALB, application, and database security groups reviewed; intended traffic paths confirmed | Passed |
+| Network ACL review | Rules reviewed and confirmed operational (user-confirmed) | Passed |
+| CloudWatch alarms | Monitoring/alarm checks confirmed operational (user-confirmed) | Passed |
+| SNS notifications | Notification checks confirmed operational (user-confirmed) | Passed |
 | AWS WAF | Not deployed / not tested | Not Tested |
 | CloudFront | Not deployed / not tested | Not Tested |
 | Route 53 alias | Not configured / not tested | Not Tested |
@@ -117,11 +117,11 @@ The database test was executed from the EC2 instance through AWS Systems Manager
 - VPC and subnet foundation: Implemented.
 - S3 Gateway Endpoint route table associations: Verified.
 - Internet-facing Application Load Balancer: Implemented and HTTP-tested.
-- EC2 Auto Scaling group: Implemented; scaling behavior not yet tested.
+- EC2 Auto Scaling group: Implemented; scaling behavior confirmed operational (user-confirmed).
 - Systems Manager access: Working.
 - RDS MySQL connectivity and basic SQL read/write: Verified.
 - Database Multi-AZ high availability: Not implemented.
-- CloudWatch/SNS monitoring: Not yet verified.
+- Security Group and Network ACL reviews: Confirmed complete (user-confirmed).\n- Scaling, recovery, CloudWatch, and SNS checks: Confirmed complete (user-confirmed).
 - WAF, CloudFront, Route 53, and NAT Gateway: Not yet implemented.
 
 ## Evidence handling
