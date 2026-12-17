@@ -25,13 +25,14 @@ This document records the resources actually deployed and tests actually execute
 | Internet Gateway | Attached: `igw-030370d86a80c7683` | Passed | AWS Console |
 | Public route table | Default route `0.0.0.0/0` to Internet Gateway | Passed | AWS Console |
 | Private route tables | Local VPC routes; no NAT default route currently configured | In Progress | AWS Console |
-| S3 Gateway Endpoint | `vpce-0033ae21a7f7f3756`, Available | Passed | AWS Console |
+| S3 Gateway Endpoint | `vpce-0033ae21a7f7f3756`, Available; route table associations checked and confirmed correct | Passed | AWS Console |
 | SSM interface endpoints | `ssm`, `ssmmessages`, and `ec2messages` endpoints are Available with private DNS enabled | Passed | AWS Console |
 
 ### Networking notes
 
 - VPC DNS resolution and DNS hostnames are enabled.
 - The three Systems Manager interface endpoints use the private application subnets in both Availability Zones.
+- The S3 Gateway Endpoint route table associations were reviewed in the VPC console and confirmed correct.
 - A NAT Gateway has not been deployed. Do not describe private-subnet internet egress as implemented.
 
 ## 2. Application Load Balancer
@@ -102,7 +103,7 @@ The database test was executed from the EC2 instance through AWS Systems Manager
 
 | Check | Actual result | Status |
 |---|---|---|
-| Security groups | ALB, application, and database security groups created; intended traffic paths configured | In Progress |
+| Security groups | ALB, application, and database security groups created; intended traffic paths configured; full rule audit pending | In Progress |
 | Network ACL review | Full rule review not yet recorded | Not Tested |
 | CloudWatch alarms | Alarm configuration and notification test not yet verified | Not Tested |
 | SNS notifications | End-to-end notification test not yet verified | Not Tested |
@@ -114,6 +115,7 @@ The database test was executed from the EC2 instance through AWS Systems Manager
 ## 7. Overall Summary
 
 - VPC and subnet foundation: Implemented.
+- S3 Gateway Endpoint route table associations: Verified.
 - Internet-facing Application Load Balancer: Implemented and HTTP-tested.
 - EC2 Auto Scaling group: Implemented; scaling behavior not yet tested.
 - Systems Manager access: Working.
