@@ -38,70 +38,103 @@ CloudFront is used as the edge entry point for content delivery, while AWS WAF a
 
 ## 3. Solution Architecture
 
-The diagram below represents the **target design**, not proof of a deployed environment.
+The diagram below represents the **target design**, not proof of a deployed environment. The standalone diagram and its detailed network/security notes are available in [`docs/architecture-diagram.md`](docs/architecture-diagram.md).
 
 ```mermaid
 flowchart TB
-    U[Users] --> R53[Amazon Route 53]
-    R53 --> CF[Amazon CloudFront]
-    CF --> WAF[AWS WAF - CloudFront scope]
-    WAF --> ALB[Internet-facing Application Load Balancer]
+    U[Users / Browsers]
 
-    subgraph AWS["AWS Region"]
-      subgraph VPC["VPC"]
-        subgraph PUBLIC["Public subnets across two AZs"]
-          PUBA["Public Subnet A"]
-          PUBB["Public Subnet B"]
-          ALB
-          NATA["NAT Gateway A"]
-          NATB["NAT Gateway B"]
+    R53A[Route 53<br/>app.example.com<br/>Alias to ALB]
+    R53S[Route 53<br/>assets.example.com<br/>Alias to CloudFront]
+    CF[CloudFront Distribution<br/>Cache behavior: /static/*]
+    WAF[AWS WAF<br/>Regional Web ACL<br/>OWASP managed rules]
+    ALB[Application Load Balancer<br/>HTTPS Listener + Target Group]
+
+    U -->|Dynamic application requests| R53A
+    R53A --> ALB
+    U -->|Static asset requests| R53S
+    R53S --> CF
+    CF -->|Cache miss: /static/*| ALB
+
+    subgraph REGION[AWS Region]
+      subgraph VPC[VPC]
+        IGW[Internet Gateway]
+
+        subgraph PUBLIC[Public subnets]
+          subgraph AZA[Availability Zone A]
+            PUBA[Public Subnet A]
+            NATA[NAT Gateway A]
+          end
+          subgraph AZB[Availability Zone B]
+            PUBB[Public Subnet B]
+            NATB[NAT Gateway B]
+          end
         end
 
-        subgraph AZA["Availability Zone A"]
-          APPA["Private App Subnet A"]
-          ECA["EC2 Auto Scaling Instance A"]
-          DBA["Private DB Subnet A"]
+        subgraph PRIVATEAPP[Private application subnets]
+          APPA[Private App Subnet A]
+          APPB[Private App Subnet B]
+          ASG[EC2 Auto Scaling Group<br/>Launch Template + Target Tracking]
+          ECA[EC2 Application Instance A]
+          ECB[EC2 Application Instance B]
         end
 
-        subgraph AZB["Availability Zone B"]
-          APPB["Private App Subnet B"]
-          ECB["EC2 Auto Scaling Instance B"]
-          DBB["Private DB Subnet B"]
+        subgraph PRIVATEDB[Private database subnets]
+          DBA[Private DB Subnet A]
+          DBB[Private DB Subnet B]
+          RDS[(Amazon RDS Multi-AZ<br/>Primary + Standby)]
         end
 
-        RDS["Amazon RDS Multi-AZ\nPrimary + Standby"]
-        SSM["AWS Systems Manager\nSession Manager"]
+        SG[Security Groups + Network ACLs]
       end
 
-      CW["Amazon CloudWatch"]
-      SNS["Amazon SNS"]
+      SSM[AWS Systems Manager<br/>Session Manager]
+      CW[Amazon CloudWatch<br/>Metrics / Logs / Alarms]
+      SNS[Amazon SNS<br/>Alarm Notifications]
     end
 
+    IGW --- PUBA
+    IGW --- PUBB
     PUBA --- ALB
     PUBB --- ALB
-    ALB --> ECA
-    ALB --> ECB
-    NATA -. outbound .-> ECA
-    NATB -. outbound .-> ECB
-    ECA --> RDS
-    ECB --> RDS
+
+    ALB -->|Forward to healthy targets| ECA
+    ALB -->|Forward to healthy targets| ECB
+    ASG -. manages .-> ECA
+    ASG -. manages .-> ECB
+
+    APPA --- ECA
+    APPB --- ECB
+    NATA -. outbound only .-> ECA
+    NATB -. outbound only .-> ECB
+
+    ECA -->|Database connection| RDS
+    ECB -->|Database connection| RDS
+    DBA --- RDS
+    DBB --- RDS
+
+    WAF -. protects .-> ALB
+    SG -. controls traffic .-> ALB
+    SG -. controls traffic .-> ECA
+    SG -. controls traffic .-> ECB
+    SG -. controls traffic .-> RDS
+
     ECA --> CW
     ECB --> CW
     ALB --> CW
     CW --> SNS
-    SSM -. secure management .-> ECA
-    SSM -. secure management .-> ECB
+    SSM -. secure administration .-> ECA
+    SSM -. secure administration .-> ECB
 ```
 
 ### Traffic flow
 
-1. A user requests the application using the domain name.
-2. Route 53 resolves the domain to the CloudFront distribution.
-3. CloudFront serves cacheable static content from the edge and forwards dynamic requests to the ALB origin.
-4. AWS WAF evaluates the web request according to the configured rules.
-5. The ALB forwards the request to a healthy EC2 target in a private application subnet.
-6. The application accesses the RDS database through private network connectivity.
-7. CloudWatch collects metrics and alarms; SNS can notify operators.
+1. Dynamic application requests use the Route 53 application alias, which points to the ALB as specified in the project brief.
+2. Static asset requests use a separate Route 53 alias to CloudFront; CloudFront caches the `/static/*` behavior and forwards cache misses to the ALB origin.
+3. The Regional AWS WAF Web ACL protects the ALB; a separate CloudFront-scope Web ACL would be required if CloudFront itself is also protected by WAF.
+4. The ALB forwards dynamic requests and static-asset cache misses to healthy EC2 targets in private application subnets.
+5. The application accesses RDS through private network connectivity.
+6. CloudWatch collects metrics and logs; configured alarms can notify operators through SNS.
 
 > **Implementation note:** WAF association depends on the protected resource. A CloudFront distribution uses a WAF web ACL with CloudFront scope; an ALB uses a regional web ACL. The final implementation will document the selected association and avoid implying that one web ACL can be attached indiscriminately to both.
 
